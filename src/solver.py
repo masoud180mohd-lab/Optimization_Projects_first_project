@@ -1,4 +1,4 @@
-"""End-to-end multi-stage v6 solver pipeline for the Squares in Squares competition."""
+"""End-to-end multi-stage v7 solver pipeline for the Squares in Squares competition."""
 
 from __future__ import annotations
 
@@ -35,6 +35,7 @@ from src.constructive_v5 import search_matched_rectangular_strips
 from src.constructive_v6 import search_four_wall_strips
 from src.contact_lp import refine_packings_parallel
 from src.optimizer import optimize_puzzles_parallel
+from src.shrink_relax_v7 import DEFAULT_V7_TARGETS, search_shrink_relax
 from src.validator import score_puzzle, validate_puzzle
 
 
@@ -152,7 +153,7 @@ def verify_all_improved(
 def write_submission_csv(
     packings: dict[int, Packing],
     baseline_csv: str | Path = Path("data/sample_submission.csv"),
-    output_csv: str | Path = Path("submissions/submission_v6.csv"),
+    output_csv: str | Path = Path("submissions/submission_v7.csv"),
 ) -> Path:
     """Export final packings to CSV preserving exact row/ID layout from ``baseline_csv``."""
     in_path = Path(baseline_csv)
@@ -190,8 +191,8 @@ def write_submission_csv(
 
 def run_pipeline(
     baseline_csv: str | Path = Path("data/sample_submission.csv"),
-    output_csv: str | Path = Path("submissions/submission_v6.csv"),
-    seed_csv: str | Path | None = Path("submissions/submission_v5.csv"),
+    output_csv: str | Path = Path("submissions/submission_v7.csv"),
+    seed_csv: str | Path | None = Path("submissions/submission_v6.csv"),
     lbfgs_budget: float = 2.0,
     workers: int | None = None,
     skip_lbfgs: bool = False,
@@ -199,11 +200,12 @@ def run_pipeline(
     skip_v4_constructive: bool = False,
     skip_v5_constructive: bool = False,
     skip_v6_constructive: bool = False,
+    skip_v7_shrink_relax: bool = False,
     skip_contact_lp: bool = False,
     contact_lp_steps: int = 80,
     safety_gap: float = DEFAULT_SAFETY_GAP,
 ) -> dict[int, Packing]:
-    """Run the full multi-stage v6 solver pipeline and export a verified CSV submission."""
+    """Run the full multi-stage v7 solver pipeline and export a verified CSV submission."""
     t_all = time.perf_counter()
 
     # 1. Baseline initialization (+ optional verified seed floor)
@@ -427,6 +429,22 @@ def run_pipeline(
             flush=True,
         )
 
+    # Stage 2E: Multi-angle disk-to-square homotopy shrink-and-relax (v7) + closures
+    if not skip_v7_shrink_relax:
+        t0 = time.perf_counter()
+        v7_wins = search_shrink_relax(
+            packings,
+            target_ns=DEFAULT_V7_TARGETS,
+            workers=workers,
+        )
+        imp_v7 = _merge_if_better(packings, v7_wins)
+        packings = apply_closures(packings, safety_gap=safety_gap)
+        print(
+            f"Stage 2E [Shrink-and-Relax + Clos]:total_score = {total_packings_score(packings):.6f} "
+            f"(improved={imp_v7}, dt={time.perf_counter() - t0:.2f}s)",
+            flush=True,
+        )
+
     # Stage 2C: Sparse Contact-LP local refinement (v3) + closures + micro-polish
     if not skip_contact_lp and contact_lp_steps > 0:
         t0 = time.perf_counter()
@@ -554,12 +572,12 @@ def run_pipeline(
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Run Squares in Squares v6 optimization solver.")
+    parser = argparse.ArgumentParser(description="Run Squares in Squares v7 optimization solver.")
     parser.add_argument("--baseline", default="data/sample_submission.csv", help="Path to sample_submission.csv")
-    parser.add_argument("--output", default="submissions/submission_v6.csv", help="Output submission CSV path")
+    parser.add_argument("--output", default="submissions/submission_v7.csv", help="Output submission CSV path")
     parser.add_argument(
         "--seed-csv",
-        default="submissions/submission_v5.csv",
+        default="submissions/submission_v6.csv",
         help="Optional existing verified submission CSV used as initial floor (pass '' to disable)",
     )
     parser.add_argument("--lbfgs-budget", type=float, default=2.0, help="Base seconds per puzzle for L-BFGS-B")
@@ -586,6 +604,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="Skip Stage 1K four-wall strip search",
     )
     parser.add_argument(
+        "--skip-v7-shrink-relax",
+        action="store_true",
+        help="Skip Stage 2E multi-angle shrink-and-relax search",
+    )
+    parser.add_argument(
         "--skip-contact-lp",
         action="store_true",
         help="Skip Stage 2C sparse Contact-LP refinement",
@@ -609,6 +632,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         skip_v4_constructive=args.skip_v4_constructive,
         skip_v5_constructive=args.skip_v5_constructive,
         skip_v6_constructive=args.skip_v6_constructive,
+        skip_v7_shrink_relax=args.skip_v7_shrink_relax,
         skip_contact_lp=args.skip_contact_lp,
         contact_lp_steps=args.contact_lp_steps,
     )

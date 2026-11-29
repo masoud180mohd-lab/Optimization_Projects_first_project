@@ -8,6 +8,7 @@ import numpy as np
 
 from src.constructive import (
     DEFAULT_SAFETY_GAP,
+    Packing,
     apply_closures,
     grid_packing,
     search_gobel_45,
@@ -23,6 +24,7 @@ from src.constructive_v5 import pack_rectangle, search_matched_rectangular_strip
 from src.constructive_v6 import search_four_wall_strips
 from src.contact_lp import refine
 from src.optimizer import _energy_and_grad, optimize_puzzle_lbfgs
+from src.shrink_relax_v7 import _defect_task
 from src.validator import validate_puzzle
 
 
@@ -205,6 +207,17 @@ class SolverTests(unittest.TestCase):
         self.assertLess(p.side_length, 27.975)
         res = validate_puzzle(757, p.xs, p.ys, p.angles)
         self.assertTrue(res.valid, f"n=757 invalid: {res.error}")
+        self.assertEqual(res.ambiguous_pairs_checked, 0)
+
+    def test_shrink_relax_v7_defect_n54(self) -> None:
+        inc = Packing(54, np.zeros(54), np.zeros(54), np.zeros(54), 7.88561832641, "seed")
+        n, p = _defect_task((inc, 7109))
+        self.assertEqual(n, 54)
+        self.assertIsNotNone(p)
+        assert p is not None
+        self.assertLess(p.side_length, 7.855)
+        res = validate_puzzle(54, p.xs, p.ys, p.angles)
+        self.assertTrue(res.valid, f"n=54 invalid: {res.error}")
         self.assertEqual(res.ambiguous_pairs_checked, 0)
 
 
