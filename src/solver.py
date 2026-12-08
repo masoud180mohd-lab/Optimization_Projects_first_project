@@ -1,4 +1,4 @@
-"""End-to-end multi-stage v7 solver pipeline for the Squares in Squares competition."""
+"""End-to-end multi-stage v8 solver pipeline for the Squares in Squares competition."""
 
 from __future__ import annotations
 
@@ -572,12 +572,12 @@ def run_pipeline(
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Run Squares in Squares v7 optimization solver.")
+    parser = argparse.ArgumentParser(description="Run Squares in Squares v8 optimization solver.")
     parser.add_argument("--baseline", default="data/sample_submission.csv", help="Path to sample_submission.csv")
-    parser.add_argument("--output", default="submissions/submission_v7.csv", help="Output submission CSV path")
+    parser.add_argument("--output", default="submissions/submission_v8.csv", help="Output submission CSV path")
     parser.add_argument(
         "--seed-csv",
-        default="submissions/submission_v6.csv",
+        default="submissions/submission_v7.csv",
         help="Optional existing verified submission CSV used as initial floor (pass '' to disable)",
     )
     parser.add_argument("--lbfgs-budget", type=float, default=2.0, help="Base seconds per puzzle for L-BFGS-B")

@@ -25,6 +25,7 @@ from src.constructive_v6 import search_four_wall_strips
 from src.contact_lp import refine
 from src.optimizer import _energy_and_grad, optimize_puzzle_lbfgs
 from src.shrink_relax_v7 import _defect_task
+from src.v8 import neighbor_pairs, refine_tiles
 from src.validator import validate_puzzle
 
 
@@ -219,6 +220,33 @@ class SolverTests(unittest.TestCase):
         res = validate_puzzle(54, p.xs, p.ys, p.angles)
         self.assertTrue(res.valid, f"n=54 invalid: {res.error}")
         self.assertEqual(res.ambiguous_pairs_checked, 0)
+
+    def test_v8_neighbor_pairs_matches_brute_force(self) -> None:
+        rng = np.random.default_rng(808)
+        xy = rng.uniform(0.5, 9.5, size=(60, 2))
+        rad = 1.8
+        got = {
+            (min(int(i), int(j)), max(int(i), int(j)))
+            for i, j in neighbor_pairs(xy, rad)
+        }
+        expected = {
+            (j, i)
+            for i in range(len(xy))
+            for j in range(i)
+            if float(np.sum((xy[i] - xy[j]) ** 2)) <= rad * rad
+        }
+        self.assertEqual(got, expected)
+
+    def test_v8_tiled_contact_lp_preserves_validity(self) -> None:
+        wins = search_matched_rectangular_strips({200: 14.8}, workers=1)
+        self.assertIn(200, wins)
+        p200 = wins[200]
+        polished = refine_tiles(p200, steps=6, seed=8531)
+        if polished is not None:
+            self.assertLess(polished.side_length, p200.side_length)
+            res = validate_puzzle(200, polished.xs, polished.ys, polished.angles)
+            self.assertTrue(res.valid, f"n=200 tiled-LP invalid: {res.error}")
+            self.assertEqual(res.ambiguous_pairs_checked, 0)
 
 
 if __name__ == "__main__":
