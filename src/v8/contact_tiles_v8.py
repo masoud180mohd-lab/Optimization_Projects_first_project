@@ -17,11 +17,11 @@ from src import contact_lp as lp
 from src import shrink_relax_v7 as v7
 
 
-def _step(p, trust, tile, rng):
+def _step(p, trust, tile, rng, free=None, time_limit=None):
     n = p.n
     xy = np.column_stack((p.xs, p.ys))
     angle = p.angles
-    tilted = abs(np.sin(2 * angle)) > 1e-6
+    tilted = abs(np.sin(2 * angle)) > 1e-6 if free is None else free
     cells = np.floor((xy + rng.uniform(0, tile, 2)) / tile).astype(int)
     cells[tilted, 0] = -1 - np.arange(tilted.sum())
     _, gid = np.unique(cells, axis=0, return_inverse=True)
@@ -103,6 +103,9 @@ def _step(p, trust, tile, rng):
     ).tocsr()
     obj = np.zeros(side_col + 1)
     obj[-1] = 1.0
+    options = {"primal_feasibility_tolerance": 1e-9}
+    if time_limit is not None:
+        options["time_limit"] = time_limit
     res = linprog(
         obj,
         A_ub=mat,
@@ -110,7 +113,7 @@ def _step(p, trust, tile, rng):
         bounds=[(-trust, trust)] * side_col
         + [(max(-max_side, math.sqrt(n) - p.side_length), 0.0)],
         method="highs",
-        options={"primal_feasibility_tolerance": 1e-9},
+        options=options,
     )
     if not res.success:
         return None

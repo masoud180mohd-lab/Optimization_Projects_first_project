@@ -9,5 +9,6 @@ submissions/*.csv
 submission_details.csv
 reference/
 .v9-work/
+.v10-work/
 v*_benchmark.txt
 .DS_Store
