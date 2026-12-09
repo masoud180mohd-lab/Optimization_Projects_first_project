@@ -66,4 +66,4 @@ Validate a submission CSV locally:
 - **v6 (`submission_v6.csv`):** `22.703492` (1,000/1,000 puzzles locally verified valid, `0` overlaps)
 - **v7 (`submission_v7.csv`):** `22.667732` (Kaggle public score: `22.6677319210`)
 - **v8 (`submission_v8.csv`):** `22.592251` (Kaggle public score: `22.5922513667`)
-- **v9 (`submission_v9.csv`):** `22.536811` (1,000/1,000 puzzles locally verified valid, `0` overlaps)
+- **v9 (`submission_v9.csv`):** `22.536811` (Kaggle public score: `22.5368113708`)
