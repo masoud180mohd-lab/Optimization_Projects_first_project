@@ -102,8 +102,8 @@ def _recipe(idx, a, c, mode, f):
     return q
 
 
-def _search(f):
-    ix, _counts, _ = rectangle._catalog(
+def _search(f, catalog=None):
+    ix, _counts, _ = catalog if catalog is not None else rectangle._catalog(
         rectangle.high[:, 0], rectangle.high[:, 1], rectangle.starts, f
     )
     cuts = _cuts()

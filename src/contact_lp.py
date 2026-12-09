@@ -80,6 +80,7 @@ def _step(
     trust: float,
     rng: np.random.Generator,
     gap: float = GAP,
+    wall_offsets: tuple[float, float] = (0.0, 0.0),
 ) -> np.ndarray | None:
     """Minimize L with four linearized corner constraints per wall and contact."""
     n = len(angles)
@@ -141,7 +142,7 @@ def _step(
         velocity = _perp(corners)[:, :, dim]
         block(coordinate, [(p_idx + dim, -1.0), (p_idx + 2, -velocity)])
         block(
-            side - coordinate,
+            side + wall_offsets[dim] - coordinate,
             [(p_idx + dim, 1.0), (p_idx + 2, velocity), (np.array(3 * n), -1.0)],
         )
 
@@ -151,11 +152,13 @@ def _step(
     ).tocsr()
     objective = np.zeros(3 * n + 1)
     objective[-1] = 1.0
+    a, c = wall_offsets
+    lower = (math.hypot(a-c, 2*math.sqrt(n)) - a - c) / 2
     result = linprog(
         objective,
         A_ub=matrix,
         b_ub=np.concatenate(bounds),
-        bounds=[(-trust, trust)] * (3 * n) + [(math.sqrt(n) - side, None)],
+        bounds=[(-trust, trust)] * (3 * n) + [(lower - side, None)],
         method="highs",
         options={"primal_feasibility_tolerance": 1e-9},
     )

@@ -29,7 +29,8 @@ except ImportError:
 
 
 @njit(cache=True)
-def _catalog(xh, yh, starts, f):
+def _catalog(xh, yh, starts, f, height_fraction=None):
+    fy = f if height_fraction is None else height_fraction
     count = np.zeros((32, 32, 2), np.int64)
     index = np.full((32, 32, 2), -1, np.int64)
     floor = np.full((32, 32, 2), 2.0)
@@ -40,13 +41,16 @@ def _catalog(xh, yh, starts, f):
         topy = np.zeros((32, 32))
         for j in range(starts[idx], starts[idx + 1]):
             a = max(0, math.ceil(xh[j] - f - 1e-9))
-            c = max(0, math.ceil(yh[j] - f - 1e-9))
+            c = max(0, math.ceil(yh[j] - fy - 1e-9))
             if a < 32 and c < 32:
                 tab[a, c] += 1
                 topx[a, c] = max(topx[a, c], xh[j])
                 topy[a, c] = max(topy[a, c], yh[j])
+        available = starts[idx + 1] - starts[idx]
         for a in range(1, 32):
-            for c in range(1, 32):
+            # Even the complete donor cannot beat an a*c panel past this limit.
+            # The previous row of the prefix sum covers at least this many cells.
+            for c in range(1, min(32, 1 + (available - 1) // a)):
                 tip = tab[a, c]
                 tab[a, c] += tab[a - 1, c] + tab[a, c - 1] - tab[a - 1, c - 1]
                 topx[a, c] = max(topx[a, c], topx[a - 1, c], topx[a, c - 1])
@@ -95,8 +99,8 @@ def _load(file):
     high = poses[:, :2] + rad[:, None]
 
 
-def _search(f):
-    index, cnt, lb = _catalog(high[:, 0], high[:, 1], starts, f)
+def _search(f, catalog=None):
+    index, cnt, lb = catalog if catalog is not None else _catalog(high[:, 0], high[:, 1], starts, f)
     wins = {}
 
     @lru_cache(maxsize=4096)

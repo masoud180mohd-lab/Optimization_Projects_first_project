@@ -68,6 +68,7 @@ def _energy(
     eps: float,
     shape: float = 1.0,
     sizes=None,
+    wall_offsets=(0.0, 0.0),
 ) -> tuple[float, np.ndarray]:
     """Return pressure * side plus squared wall and pair penetrations, and its gradient."""
     pose = z[:-1].reshape(n, 3)
@@ -87,7 +88,7 @@ def _energy(
             deriv *= sizes[i]
         for dim in range(2):
             v = pose[i, dim]
-            pen = abs(v) + radius - 0.5 * side
+            pen = abs(v) + radius - 0.5 * (side + wall_offsets[dim])
             if pen > 0:
                 energy += pen * pen
                 grad[i, dim] += math.copysign(2 * pen, v)
@@ -149,6 +150,7 @@ def _relax(
     steps: int,
     shape: float = 1.0,
     sizes=None,
+    wall_offsets=(0.0, 0.0),
 ) -> np.ndarray:
     """Limited-memory BFGS with Armijo backtracking, in independent coordinates."""
     mem = 7
@@ -160,7 +162,7 @@ def _relax(
     head = 0
     reference = z[:-1].reshape(n, 3)[:, :2].copy()
     neighbors = neighbor_pairs(reference, RADIUS + SKIN)
-    val, grad = _energy(z, n, neighbors, pressure, eps, shape, sizes)
+    val, grad = _energy(z, n, neighbors, pressure, eps, shape, sizes, wall_offsets)
     for _ in range(steps):
         direction = grad.copy()
         for h in range(used):
@@ -186,7 +188,7 @@ def _relax(
             if _moved(trial, reference):
                 reference = trial[:-1].reshape(n, 3)[:, :2].copy()
                 neighbors = neighbor_pairs(reference, RADIUS + SKIN)
-            newval, newgrad = _energy(trial, n, neighbors, pressure, eps, shape, sizes)
+            newval, newgrad = _energy(trial, n, neighbors, pressure, eps, shape, sizes, wall_offsets)
             if newval <= val - 1e-4 * scale * slope:
                 break
             scale *= 0.5
